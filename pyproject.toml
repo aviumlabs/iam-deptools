@@ -1,0 +1,14 @@
+[project]
+name = "iam-deptools"
+version = "1.0.0"
+description = "IdentityIQ build/deploy orchestration script (iiqdeptools.py)"
+requires-python = ">=3.8"
+
+[project.optional-dependencies]
+test = ["pytest>=7"]
+
+[tool.pytest.ini_options]
+# src-layout: make the module importable as `import iiqdeptools` without
+# editing the tests. test_modes.py does `import iiqdeptools as iiq`.
+pythonpath = ["src"]
+testpaths = ["tests"]
