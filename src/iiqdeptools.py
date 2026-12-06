@@ -440,36 +440,21 @@ def copy_update_iiq_properties(db_host: str = 'db', db_port: str = '5432'):
     # Ensure STAGING_DIR exists for these copies
     os.makedirs(STAGING_DIR, exist_ok=True)
 
-    # 1. iiq.properties
-    if not os.path.exists(dest_iiq_stg):
-        print(f"  Copying {src_iiq} to {dest_iiq_stg}")
-        shutil.copyfile(src_iiq, dest_iiq_stg)
+    # 1. iiq.properties - always re-copy so source edits take effect on every rebuild
+    print(f"  Copying {src_iiq} to {dest_iiq_stg}")
+    shutil.copyfile(src_iiq, dest_iiq_stg)
     normalize_line_endings(dest_iiq_stg)
     update_iiq_properties(dest_iiq_stg, db_host, db_port)
 
-    # 2. log4j2.properties
-    if not os.path.exists(dest_log4j2_stg):
-        print(f"  Copying {src_log4j2} to {dest_log4j2_stg}")
-        shutil.copyfile(src_log4j2, dest_log4j2_stg)
+    # 2. log4j2.properties - always re-copy so source edits take effect on every rebuild
+    print(f"  Copying {src_log4j2} to {dest_log4j2_stg}")
+    shutil.copyfile(src_log4j2, dest_log4j2_stg)
     normalize_line_endings(dest_log4j2_stg)
     update_log4j2_properties(dest_log4j2_stg)
 
-    # 3. target.properties
-    # Always copy target.properties to ensure it exists for the Ant build
-    if not os.path.exists(dest_target_stg):
-        print(f"  Copying {src_target} to {dest_target_stg}")
-        shutil.copyfile(src_target, dest_target_stg)
-    else:
-        print(f"  Updating {dest_target_stg} (already exists)")
-        # Still normalize line endings even if file exists
-        with open(src_target, 'r', encoding='utf-8') as f:
-            content = f.read()
-        with open(dest_target_stg, 'r', encoding='utf-8') as f:
-            dest_content = f.read()
-        if content != dest_content:
-            print(f"  Content differs, normalizing...")
-            with open(dest_target_stg, 'w', encoding='utf-8') as f:
-                f.write(content)
+    # 3. target.properties - always re-copy so source edits take effect on every rebuild
+    print(f"  Copying {src_target} to {dest_target_stg}")
+    shutil.copyfile(src_target, dest_target_stg)
     normalize_line_endings(dest_target_stg)
 
 
@@ -575,8 +560,13 @@ def update_log4j2_properties(log4j2_prop_path: str):
     logger.info("Updating log4j2 properties...")
     log4j2_properties_path = log4j2_prop_path
 
-    # Update the log4j2 properties to write logs to the instance logs directory
-    match_term = r'env:TC_INSTANCE'
+    # Update the log4j2 properties to write logs to the instance logs directory.
+    # Use a word boundary so we only convert the standalone SailPoint placeholder
+    # ${env:TC_INSTANCE} -> ${env:TC_INSTANCE_NAME} and do NOT match the substring
+    # inside an already-expanded ${env:TC_INSTANCE_NAME} (which would otherwise
+    # append another "_NAME" on every rebuild). This makes the substitution
+    # idempotent across builds on the persistent build tree.
+    match_term = r'env:TC_INSTANCE\b'
     replace_term = r'env:TC_INSTANCE_NAME'
 
     with open(log4j2_properties_path, 'r') as f:
