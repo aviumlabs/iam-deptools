@@ -359,7 +359,10 @@ def deploy_iiq(extend_schema: bool = False):
     #
     # Reset the import file first so the multi-entry list is regenerated on every
     # deploy rather than being skipped by initialize_iiq()'s existence guard.
-    os.remove(os.path.join(bk_path, 'import-inits.txt'))
+    # Ignore the case where the file does not exist yet (first deploy).
+    import_inits_path = os.path.join(bk_path, 'import-inits.txt')
+    if os.path.exists(import_inits_path):
+        os.remove(import_inits_path)
     initialize_iiq("init-default_org.xml")
     initialize_iiq("sp.init-custom.xml")
 
