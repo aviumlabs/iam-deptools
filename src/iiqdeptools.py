@@ -350,7 +350,17 @@ def deploy_iiq(extend_schema: bool = False):
         raise CommandFailedError(
             f"Failed to deploy IdentityIQ (deploy_war exited with code {e.code}).")
 
-    # Import the IIQ initialization files
+    # Import the IIQ initialization files.
+    #
+    # Import the stock default org FIRST, then the custom objects. The default
+    # org import creates the protected "spadmin" identity plus the default org
+    # roles/workgroups that custom objects may reference. This mirrors the stock
+    # SailPoint build order (build.config.xml: import-stock before import-custom).
+    #
+    # Reset the import file first so the multi-entry list is regenerated on every
+    # deploy rather than being skipped by initialize_iiq()'s existence guard.
+    os.remove(os.path.join(bk_path, 'import-inits.txt'))
+    initialize_iiq("init-default_org.xml")
     initialize_iiq("sp.init-custom.xml")
 
     if extend_schema:
