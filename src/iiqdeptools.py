@@ -344,31 +344,17 @@ def deploy_iiq(extend_schema: bool = False):
     print("Deploying IdentityIQ...")
     try:
         deploy_war(iiq_war_path)
+
+        if extend_schema:
+            install_iiq_extended_schema()
+
     except SystemExit as e:
         # deploy_war exits with code 1 on a Tomcat Manager error; surface it as
         # a FATAL ERROR rather than a silent non-zero exit.
         raise CommandFailedError(
             f"Failed to deploy IdentityIQ (deploy_war exited with code {e.code}).")
 
-    # Import the IIQ initialization files.
-    #
-    # Import the stock default org FIRST, then the custom objects. The default
-    # org import creates the protected "spadmin" identity plus the default org
-    # roles/workgroups that custom objects may reference. This mirrors the stock
-    # SailPoint build order (build.config.xml: import-stock before import-custom).
-    #
-    # Reset the import file first so the multi-entry list is regenerated on every
-    # deploy rather than being skipped by initialize_iiq()'s existence guard.
-    # Ignore the case where the file does not exist yet (first deploy).
-    import_inits_path = os.path.join(bk_path, 'import-inits.txt')
-    if os.path.exists(import_inits_path):
-        os.remove(import_inits_path)
-    initialize_iiq("init-default_org.xml")
-    initialize_iiq("sp.init-custom.xml")
-
-    if extend_schema:
-        install_iiq_extended_schema()
-
+    
 
 def run_init(db_host: str = 'db', db_port: str = '5432'):
     """
@@ -390,6 +376,22 @@ def run_init(db_host: str = 'db', db_port: str = '5432'):
     build_iiq(war=True, db_host=db_host, db_port=db_port)
     print("Step 3/3: Deploying IdentityIQ and extending schema...")
     deploy_iiq(extend_schema=True)
+    # Import the IIQ initialization files.
+    #
+    # Import the stock default org FIRST, then the custom objects. The default
+    # org import creates the protected "spadmin" identity plus the default org
+    # roles/workgroups that custom objects may reference. This mirrors the stock
+    # SailPoint build order (build.config.xml: import-stock before import-custom).
+    #
+    # Reset the import file first so the multi-entry list is regenerated on every
+    # deploy rather than being skipped by initialize_iiq()'s existence guard.
+    # Ignore the case where the file does not exist yet (first deploy).
+    import_inits_path = os.path.join(bk_path, 'import-inits.txt')
+    if os.path.exists(import_inits_path):
+        os.remove(import_inits_path)
+    initialize_iiq('sp.init-custom.xml')
+    initialize_iiq()
+
     print("Initialization complete.")
 
 
