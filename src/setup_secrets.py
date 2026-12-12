@@ -238,7 +238,7 @@ def generate_pgpass_and_secret_db(args, secret_data):
 
 def main():
     parser = argparse.ArgumentParser(description="Generate and persist IdentityIQ secrets.")
-    parser.add_argument("--name", help="The name of the Kubernetes Secret (used with --inject).")
+    parser.add_argument("--name", default=None, help="The name of the Kubernetes Secret (used with --inject).")
     parser.add_argument("--keys", "-k", help="A comma-separated list of key=value pairs. "
                           "A bare key (no '=') has a password generated for it.")
     parser.add_argument("--namespace", "-n", default="default", help="The Kubernetes namespace (default: 'default').")
