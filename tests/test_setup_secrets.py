@@ -1,3 +1,6 @@
+import os
+import shutil
+import tempfile
 import unittest
 from unittest.mock import patch
 import sys
@@ -73,6 +76,94 @@ class TestSetupSecrets(unittest.TestCase):
         with patch('sys.argv', ['setup_secrets.py', '--keys', 'key', '--no-inject']):
             script.main()
         mock_create.assert_not_called()
+
+    # ------------------------------------------------------------------
+    # .pgpass / .secret_db generator (--pgpass)
+    # ------------------------------------------------------------------
+    def _make_project_layout(self):
+        """Temp layout: an ``ssb`` dir sits as a sibling of the project dir.
+
+        Mirrors the repo layout where the shared ``src/ssb`` (the canonical
+        IdentityIQ mount) is a sibling of the project directories
+        (``tcdocker-iam`` / ``tck8s-iam``). Returns the project dir as a Path.
+        """
+        self._tmp = tempfile.mkdtemp()
+        project = script.Path(self._tmp) / "tcdocker-iam"
+        project.mkdir(parents=True, exist_ok=True)
+        (script.Path(self._tmp) / "ssb").mkdir(parents=True, exist_ok=True)
+        return project
+
+    def _chdir(self, path):
+        self._prev_cwd = os.getcwd()
+        os.chdir(path)
+        return self
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        os.chdir(self._prev_cwd)
+
+    def tearDown(self):
+        if getattr(self, "_tmp", None):
+            shutil.rmtree(self._tmp, ignore_errors=True)
+
+    def test_find_project_dir(self):
+        project = self._make_project_layout()
+        with self._chdir(project):
+            self.assertEqual(str(script.find_project_dir()), os.path.abspath(str(project)))
+        with self._chdir(self._tmp):
+            self.assertIsNone(script.find_project_dir())
+
+    def test_project_db_host(self):
+        self.assertEqual(script.project_db_host(script.Path("tcdocker-iam")), "tcdocker-iam-db")
+        self.assertEqual(script.project_db_host(script.Path("tck8s-iam")), "tck8s-iam-db")
+
+    def test_pgpass_requires_project_dir(self):
+        project = self._make_project_layout()
+        # Run from a sibling of the project dir (the shared ssb's parent), which
+        # is NOT inside any project directory.
+        with self._chdir(self._tmp):
+            with patch('sys.argv', ['setup_secrets.py', '--pgpass', '--keys', 'postgres_password']):
+                with self.assertRaises(SystemExit):
+                    script.main()
+            self.assertFalse(os.path.exists(project / ".secret_db"))
+
+    @patch('setup_secrets.generate_password')
+    def test_pgpass_writes_both_files(self, mock_gen):
+        mock_gen.return_value = "knownpgpass"
+        project = self._make_project_layout()
+        with self._chdir(project):
+            with patch('sys.argv', ['setup_secrets.py', '--pgpass', '--keys', 'postgres_password=knownpgpass']):
+                script.main()
+        self.assertEqual((project / ".secret_db").read_text().strip(), "knownpgpass")
+        pgpass = (project.parent / "ssb" / ".pgpass").read_text()
+        lines = [l for l in pgpass.splitlines() if l]
+        self.assertEqual(len(lines), 4)
+        self.assertTrue(all(l.startswith("tcdocker-iam-db:5432:") for l in lines))
+        self.assertIn("tcdocker-iam-db:5432:postgres:postgres:knownpgpass", pgpass)
+
+    @patch('setup_secrets.generate_password')
+    def test_pgpass_self_contained(self, mock_gen):
+        mock_gen.return_value = "generated123"
+        project = self._make_project_layout()
+        with self._chdir(project):
+            with patch('sys.argv', ['setup_secrets.py', '--pgpass', '--length', '8', '--type', 'alphanumeric']):
+                script.main()
+        pgpass = (project.parent / "ssb" / ".pgpass").read_text()
+        self.assertIn("tcdocker-iam-db:5432:postgres:postgres:generated123", pgpass)
+
+    @patch('setup_secrets.generate_password')
+    def test_pgpass_reads_existing_secret_db(self, mock_gen):
+        mock_gen.return_value = "should-not-be-used"
+        project = self._make_project_layout()
+        with open(project / ".secret_db", "w") as handle:
+            handle.write("existingpgpass")
+        with self._chdir(project):
+            with patch('sys.argv', ['setup_secrets.py', '--pgpass']):
+                script.main()
+        pgpass = (project.parent / "ssb" / ".pgpass").read_text()
+        self.assertIn("tcdocker-iam-db:5432:postgres:postgres:existingpgpass", pgpass)
 
 
 if __name__ == "__main__":

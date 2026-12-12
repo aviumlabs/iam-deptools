@@ -78,7 +78,7 @@ def _preflight_env():
         'SSB_HOME',             # SailPoint Security Blueprint source
         'CATALINA_BASE',        # Tomcat base directory
         'TC_INSTANCE_NAME',      # Tomcat instance name (unique instance name)
-        'POSTGRES_PASSWORD_FILE',  # PostgreSQL credentials (may be *.pgpass)
+        'POSTGRES_PASSWORD_FILE',  # PostgreSQL credentials
         'SECRETS_HOME',         # Tomcat RPA credential files
     ]
     missing = [name for name in required if name not in os.environ]
