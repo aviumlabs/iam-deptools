@@ -154,16 +154,23 @@ class TestSetupSecrets(unittest.TestCase):
         self.assertIn("tcdocker-iam-db:5432:postgres:postgres:generated123", pgpass)
 
     @patch('setup_secrets.generate_password')
-    def test_pgpass_reads_existing_secret_db(self, mock_gen):
-        mock_gen.return_value = "should-not-be-used"
+    def test_pgpass_generates_fresh_secret_db(self, mock_gen):
+        # --pgpass is self-contained: it must generate a FRESH postgres password
+        # and ignore any pre-existing .secret_db. One command writes BOTH files.
+        mock_gen.return_value = "freshly-generated"
         project = self._make_project_layout()
+        # Seed an existing .secret_db with a stale password; it must be ignored.
         with open(project / ".secret_db", "w") as handle:
             handle.write("existingpgpass")
         with self._chdir(project):
             with patch('sys.argv', ['setup_secrets.py', '--pgpass']):
                 script.main()
         pgpass = (project.parent / "ssb" / ".pgpass").read_text()
-        self.assertIn("tcdocker-iam-db:5432:postgres:postgres:existingpgpass", pgpass)
+        # The shared .pgpass uses the freshly generated password, not the old one.
+        self.assertIn("tcdocker-iam-db:5432:postgres:postgres:freshly-generated", pgpass)
+        self.assertNotIn("existingpgpass", pgpass)
+        # The project .secret_db is overwritten with the fresh password too.
+        self.assertEqual((project / ".secret_db").read_text().strip(), "freshly-generated")
 
 
 if __name__ == "__main__":

@@ -196,8 +196,9 @@ def generate_pgpass_and_secret_db(args, secret_data):
 
     Requires running from a project directory (``tcdocker-iam`` or
     ``tck8s-iam``); otherwise fails with a clear message. The postgres password
-    is taken from a freshly generated value, an existing ``.secret_db``, or a
-    newly generated one when ``--keys postgres_password`` was not supplied.
+    is ALWAYS freshly generated, so this single command manages BOTH secrets
+    files (``.secret_db`` and the shared ``.pgpass``) without reading any
+    existing ``.secret_db`` first.
     Returns ``(secret_db_path, pgpass_path)``.
     """
     project_dir = find_project_dir()
@@ -216,15 +217,12 @@ def generate_pgpass_and_secret_db(args, secret_data):
     secret_db_path = project_dir / ".secret_db"
     pgpass_path = ssb_dir / ".pgpass"
 
-    # Resolve the postgres password: from --keys, an existing .secret_db, or a
-    # freshly generated one so the command is self-contained. Always record it
-    # in secret_data so it can be persisted to .secret_db.
-    postgres_password = secret_data.get("postgres_password")
-    if not postgres_password:
-        postgres_password = read_postgres_password(secret_db_path)
-    if not postgres_password:
-        postgres_password = generate_password(args.length, args.type)
-        print(f"Generated postgres password: {postgres_password}")
+    # --pgpass is self-contained: ALWAYS generate a fresh postgres password so
+    # this single command manages BOTH secrets files (it never reads an existing
+    # .secret_db first). Record it in secret_data so it is persisted to
+    # .secret_db.
+    postgres_password = generate_password(args.length, args.type)
+    print(f"Generated postgres password: {postgres_password}")
     secret_data["postgres_password"] = postgres_password
 
     # Persist the bare password value to the project-specific directory.
