@@ -42,6 +42,7 @@ from deptools import (
     stop_app,
     reload_app,
     is_app_running,
+    check_valid_characters,
     # Shared error type
     CommandFailedError,
 )
@@ -100,7 +101,11 @@ def main(argv):
     os.environ.setdefault('TC_HOSTNAME_FQDN', socket.getfqdn())
     
     # main program
-    help_text = """iiqdeptools.py [-h|--help] [--init] [--update] [--update-schema] [-H|--db-host HOST] [-P|--db-port PORT]
+    help_text = """iiqdeptools.py [-h|--help] [--init] [--update] [--update-schema]
+                               [-H|--db-host HOST] [-P|--db-port PORT]
+                               [-s|--start-app APP] [-t|--stop-app APP]
+                               [-r|--reload-app APP] [-S|--status APP]
+                               [-B|--backup-db SCHEMA]
 
 High-level deployment modes:
   --init          Initialize the IdentityIQ environment.
@@ -123,7 +128,11 @@ Options:
 
 Low-level options (not required when using a mode; ignored when a mode is given):
   -c, --config-iiq        Configure the IdentityIQ environment
-  -r, --backup-db SCHEMA  Backup the specified database
+  -B, --backup-db SCHEMA  Backup the specified database
+  -r, --reload-app APP    Reload a deployed web application (e.g. reload_app('identityiq'))
+  -s, --start-app APP     Start a deployed web application (e.g. start_app('identityiq'))
+  -t, --stop-app APP      Stop a deployed web application
+  -S, --status APP        Report whether a deployed web application is currently running
   -b, --build-iiq [y|n]   Build IdentityIQ; 'y' builds the WAR, 'n' only extracts the DB schema
   -d, --deploy-iiq [y|n]  Notes:
   --update rebuilds and deploys the WAR but does NOT extend the database schema
@@ -135,11 +144,9 @@ Environment:
   TC_HOSTNAME_FQDN is set to the Kubernetes Service FQDN (stable across rollouts)
   so the Tomcat Manager URL targets a stable virtual host, not the pod name.
 
-Tomcat management (delegated to deptools.py; exposed on iiq's public interface):
-  start_app(APP)      Start a deployed web application (e.g. start_app('identityiq'))
-  stop_app(APP)       Stop a deployed web application
-  reload_app(APP)     Reload a deployed web application
-  is_app_running(APP) Return True if the application is currently running
+Tomcat management is now invokable via the CLI flags above (-s/-t/-r/-S/-B).
+These delegate to deptools.py and call the same public-interface functions
+(start_app/stop_app/reload_app/is_app_running) documented below.
 """
 
     db_host = 'db'
@@ -151,7 +158,7 @@ Tomcat management (delegated to deptools.py; exposed on iiq's public interface):
     command_arg = None
 
     try:
-        opts, args = getopt.getopt(argv, "hcr:b:d:H:P:", ["help", "config-iiq", "backup-db=", "build-iiq=", "deploy-iiq=", "db-host=", "db-port=", "init", "update", "update-schema"])
+        opts, args = getopt.getopt(argv, "hcr:b:d:H:P:s:t:S:B:", ["help", "config-iiq", "backup-db=", "build-iiq=", "deploy-iiq=", "db-host=", "db-port=", "init", "update", "update-schema", "start-app=", "reload-app=", "stop-app=", "status="])
 
         for opt, arg in opts:
             if opt in ('-h', '--help'):
@@ -165,7 +172,25 @@ Tomcat management (delegated to deptools.py; exposed on iiq's public interface):
                 update_schema = True
             elif opt in ('-c', '--config-iiq'):
                 command = 'config'
-            elif opt in ('-r', '--backup-db'):
+            elif opt in ('-s', '--start-app'):
+                start_app(arg)
+                sys.exit()
+            elif opt in ('-t', '--stop-app'):
+                stop_app(arg)
+                sys.exit()
+            elif opt in ('-r', '--reload-app'):
+                reload_app(arg)
+                sys.exit()
+            elif opt in ('-S', '--status'):
+                if arg and check_valid_characters(arg):
+                    if is_app_running(arg):
+                        print(f"Application {arg} is running.")
+                    else:
+                        print(f"Application {arg} is not running.")
+                else:
+                    print("Application name is required.")
+                sys.exit()
+            elif opt in ('-B', '--backup-db'):
                 command = 'backup'
                 command_arg = arg
             elif opt in ('-b', '--build-iiq'):
