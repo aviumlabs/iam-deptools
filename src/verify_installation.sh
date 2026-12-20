@@ -3,7 +3,7 @@
 # verify_installation.sh — Post-install verification for the IdentityIQ database.
 #
 # Confirms the IdentityIQ schema was created correctly by checking for:
-#   1. The 'spadmin' identity (spt_identity)
+#   1. The 'spadmin' identity (spt_identity) and that its password is populated
 #   2. Core schema tables: spt_object_config, spt_custom,
 #      spt_service_definition, spt_task_definition
 #
@@ -108,6 +108,13 @@ check_table() {
     # 1. The 'spadmin' identity must exist (protected admin account).
     check "spadmin identity exists" \
         "SELECT name FROM spt_identity WHERE name='spadmin';"
+
+    # 1b. The 'spadmin' identity must have a populated password. A NULL/empty
+    #     password means the admin account can never authenticate (login always
+    #     fails with a form re-render). This is set by the stock default org
+    #     import; verify it was applied.
+    check "spadmin password is populated" \
+        "SELECT password FROM spt_identity WHERE name='spadmin';"
 
     # 2. Core schema tables.
     check_table "spt_object_config" "spt_object_config table exists"

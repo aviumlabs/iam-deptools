@@ -414,7 +414,7 @@ def run_init(db_host: str = 'db', db_port: str = '5432'):
     import_inits_path = os.path.join(bk_path, 'import-inits.txt')
     if os.path.exists(import_inits_path):
         os.remove(import_inits_path)
-    initialize_iiq('sp.init-custom.xml')
+    #initialize_iiq('sp.init-custom.xml')
     initialize_iiq()
 
     print("Initialization complete.")
