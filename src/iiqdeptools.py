@@ -417,6 +417,9 @@ def run_init(db_host: str = 'db', db_port: str = '5432'):
     #initialize_iiq('sp.init-custom.xml')
     initialize_iiq()
 
+    # Reload IdentityIQ to pick up the imported ocnfiguration
+    reload_app('identityiq')
+
     print("Initialization complete.")
 
 
